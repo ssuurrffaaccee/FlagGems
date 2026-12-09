@@ -753,6 +753,7 @@ from .max_pool2d_with_indices import (
 )
 from .max_pool3d_backward import max_pool3d_with_indices_backward
 from .max_pool3d_with_indices import max_pool3d_backward, max_pool3d_with_indices
+from .max_unpool2d import max_unpool2d  # noqa: F401
 from .max_unpool3d import max_unpool3d  # noqa: F401
 from .maximum import maximum
 from .mean import mean, mean_dim
