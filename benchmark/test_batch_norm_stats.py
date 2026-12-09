@@ -62,7 +62,7 @@ def input_fn(shape, dtype, device):
 def test_batch_norm_stats():
     torch_op = (
         _substituted_batch_norm_stats
-        if flag_gems.vendor_name == "enflame"
+        if flag_gems.vendor_name in ("enflame", "kunlunxin")
         else torch.batch_norm_stats
     )
     bench = NormStatsBenchmark(
