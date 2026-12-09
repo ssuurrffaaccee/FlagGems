@@ -51,6 +51,19 @@ class MaskedScaleBenchmark(base.Benchmark):
 FLOAT_DTYPES = [torch.float32]
 
 
+def _substituted_masked_scale(inp, mask, scale):
+    """Eager decomposition baseline for vendors without an aten private-op kernel.
+
+    kunlunxin XPU (torch_xmlir) has no ``aten::_masked_scale`` implementation,
+    so there is no native baseline to time.  Use the same definition the
+    accuracy test checks against: ``where(mask != 0, inp * scale, 0)``.  The
+    ratio is reported as-is (GPU kernel vs multi-launch eager decomposition),
+    the same non-contract treatment test_batch_norm_stats.py uses for vendors
+    without an aten kernel.
+    """
+    return torch.where(mask != 0, inp * scale, torch.zeros_like(inp))
+
+
 @pytest.mark.skip_native(
     vendors=["enflame"],
     reason=(
@@ -61,10 +74,19 @@ FLOAT_DTYPES = [torch.float32]
 @pytest.mark.masked_scale
 @pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 def test_masked_scale(dtype):
-    torch_op = lambda inp, mask, scale: torch.ops.aten._masked_scale(inp, mask, scale)
+    if flag_gems.vendor_name == "kunlunxin":
+        torch_op = _substituted_masked_scale
+    else:
+        torch_op = lambda inp, mask, scale: torch.ops.aten._masked_scale(
+            inp, mask, scale
+        )
     bench = MaskedScaleBenchmark(
         op_name="masked_scale",
         torch_op=torch_op,
         dtypes=[dtype],
     )
+    if flag_gems.vendor_name == "kunlunxin":
+        # Without this the candidate would be the substituted baseline itself
+        # (there is no native op to dispatch to inside ``use_gems``).
+        bench.set_gems(flag_gems._masked_scale)
     bench.run()
